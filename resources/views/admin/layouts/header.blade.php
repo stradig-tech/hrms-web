@@ -1,0 +1,110 @@
+@php
+    $pendingNotificationsCount = \App\Models\Notification::where('status', 'pending')->count();
+    $recentNotifications = \App\Models\Notification::where('status', 'pending')
+        ->latest()
+        ->take(5)
+        ->get();
+
+    $adminUser = auth('web')->user();
+    $adminAvatar = !empty($adminUser?->profile_picture) && \Illuminate\Support\Facades\Storage::disk('public')->exists($adminUser->profile_picture)
+        ? asset('storage/' . $adminUser->profile_picture)
+        : asset('images/avatar.png');
+    $adminRoleLabel = str_replace('_', ' ', $adminUser->role ?? 'Super Admin');
+    $hour = \Carbon\Carbon::now()->hour;
+    $greeting = match(true) {
+        $hour < 12 => 'Good Morning',
+        $hour < 17 => 'Good Afternoon',
+        default    => 'Good Evening',
+    };
+@endphp
+
+<header class="app-header">
+    <div class="header-left">
+        <button class="mobile-sidebar-toggle" type="button" aria-label="Toggle Menu">
+            <i class="bi bi-list"></i>
+        </button>
+
+        <div class="topbar-welcome">
+            <div class="welcome-text text-truncate">
+                {{ $greeting }}, <strong>{{ $adminUser->name ?? 'Super Admin' }}</strong> 👋
+            </div>
+        </div>
+    </div>
+
+    <div class="header-controls">
+        <div class="dropdown">
+            <button class="btn btn-control position-relative" id="btn-notifications" data-bs-toggle="dropdown" aria-label="Notifications">
+                <i class="bi bi-bell fs-5"></i>
+                @if($pendingNotificationsCount > 0)
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.6rem;">
+                        {{ $pendingNotificationsCount }}
+                    </span>
+                @endif
+            </button>
+
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2" style="min-width:320px; border-radius:12px;">
+                <li class="px-3 py-2 border-bottom">
+                    <span style="font-size:0.82rem; font-weight:700; color:#1A1A1A;">Notifications</span>
+                    @if($pendingNotificationsCount > 0)
+                        <span class="badge bg-danger ms-2" style="font-size:0.65rem;">{{ $pendingNotificationsCount }} pending</span>
+                    @endif
+                </li>
+
+                @forelse($recentNotifications as $notification)
+                    <li>
+                        <div class="dropdown-item py-2" style="white-space:normal; cursor:default;">
+                            <div style="font-size:0.82rem; color:#1A1A1A;">{{ $notification->message }}</div>
+                            <div style="font-size:0.72rem; color:#B2ADA7; margin-top:2px;">
+                                {{ $notification->created_at->diffForHumans() }}
+                            </div>
+                        </div>
+                    </li>
+                @empty
+                    <li>
+                        <div class="dropdown-item py-3 text-center" style="font-size:0.82rem; color:#B2ADA7;">
+                            No notifications
+                        </div>
+                    </li>
+                @endforelse
+
+                @if($pendingNotificationsCount > 0)
+                    <li class="border-top">
+                        <a href="{{ route('admin.notifications.index') }}" class="dropdown-item py-2 text-center" style="font-size:0.78rem; color:#FF5E2B; font-weight:600;">
+                            View All Notifications
+                        </a>
+                    </li>
+                @endif
+            </ul>
+        </div>
+
+        <div class="vr mx-1 d-none d-sm-block" style="height: 24px;"></div>
+
+        <div class="dropdown" id="user-profile-dropdown">
+            <button class="btn btn-profile" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <div class="header-profile-info d-none d-sm-flex">
+                    <span class="header-profile-name">{{ $adminUser->name ?? 'Admin User' }}</span>
+                    <span class="header-profile-role">{{ $adminRoleLabel }}</span>
+                </div>
+                <img src="{{ $adminAvatar }}" alt="Admin Avatar" class="header-profile-avatar">
+            </button>
+
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2">
+                <li>
+                    <a class="dropdown-item py-2" href="{{ route('admin.profile') }}">
+                        <i class="bi bi-person-fill me-2"></i>My Profile
+                    </a>
+                </li>
+
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <form method="POST" action="{{ route('admin.logout') }}">
+                        @csrf
+                        <button type="submit" class="dropdown-item py-2 text-danger">
+                            <i class="bi bi-box-arrow-left me-2"></i>Logout
+                        </button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </div>
+</header>
